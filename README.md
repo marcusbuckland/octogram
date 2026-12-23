@@ -29,7 +29,7 @@ python Octogram.py rectangle    # 4x15 board
 python Octogram.py zig_zag
 ```
 
-The pieces are shuffled on each run, so you'll usually get a different solution, and solve times vary.
+The pieces are shuffled on each run, so you can get a different solution each time.
 
 ### In the browser
 

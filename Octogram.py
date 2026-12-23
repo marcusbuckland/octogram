@@ -490,14 +490,14 @@ class Octogram:
         pieces_required = [3, 4, 5, 6, 8, 9, 10, 11, 12]
         self.pieces = [p for p in self.pieces if p.get_number() in pieces_required]
 
-        if self.solve(r=0, c=0):
+        if self.solve():
             print("Solution for Cross:")
             print(self.board)
         else:
             print('No solution found...')
 
     def solve_octogram(self):
-        if self.solve(r=0, c=0):
+        if self.solve():
             print("Solution for Octogram:")
             print(self.board)
             print("")
@@ -512,7 +512,7 @@ class Octogram:
         pieces_required = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
         self.pieces = [p for p in self.pieces if p.get_number() in pieces_required]
 
-        if self.solve(r=0, c=0):
+        if self.solve():
             print("Solution for Rectangle!")
             print(self.board)
             print("")
@@ -535,71 +535,67 @@ class Octogram:
         pieces_required = [3, 4, 5, 6, 8, 9, 10, 11, 12]
         self.pieces = [p for p in self.pieces if p.get_number() in pieces_required]
 
-        if self.solve(r=0, c=0):
+        if self.solve():
             print("Solution for Zig-zag:")
             print(self.board)
         else:
             print('No solution found...')
 
-    def solve(self, r, c): 
+    def solve(self):
+        # The state of the search is a single integer, with one bit for each cell of the board
+        # (counting down each column in turn) followed by one bit for each piece.
+        # A bit is 1 if that cell is filled, or that piece has been used.
+        self.n_cells = self.n_rows * self.n_cols
+        self.placements = self.find_placements()
+
+        state = 0
+        for r, c in np.argwhere(self.board != 0).tolist():
+            state |= 1 << (c * self.n_rows + r)
+        return self.fill(state)
+
+    def find_placements(self):
+        # For each cell, list every way that a piece can be placed on the empty board with
+        # its first square in that cell, along with the bits it would set in the state.
+        board = self.board.tolist()
+        placements = [[] for _ in range(self.n_cells)]
+        for i, piece in enumerate(self.pieces):
+            piece_bit = 1 << (self.n_cells + i)
+            for orientation in piece.get_orientations():
+                offsets = np.array(self.get_board_coords(0, 0, piece, orientation)).tolist()
+                for cell in range(self.n_cells):
+                    c, r = divmod(cell, self.n_rows)
+                    bits = piece_bit
+                    for p_r, p_c in offsets:
+                        b_r, b_c = r + p_r, c + p_c
+                        in_bounds = 0 <= b_r < self.n_rows and 0 <= b_c < self.n_cols
+                        if not in_bounds or board[b_r][b_c] != 0:
+                            break
+                        bits |= 1 << (b_c * self.n_rows + b_r)
+                    else:
+                        placements[cell].append((bits, (r, c, piece, orientation)))
+        return placements
+
+    def fill(self, state):
+        # Find the first empty cell, which is the lowest bit that is 0
+        cell = (~state & (state + 1)).bit_length() - 1
+
         # base case
-        if r == self.n_rows:
-            r = 0
-            c += 1
-            if c == self.n_cols:
-                return True # Solution found!
+        if cell >= self.n_cells:
+            return True # Solution found!
 
-        # recursive case
-        if self.board[r, c] != 0:
-            return self.solve(r + 1, c)
-
-        # consider all available pieces to place on board
-        for p in self.get_valid_pieces():
-            # Now consider all possible orientations for that piece
-            for orientation in p.get_orientations():
-                if self.is_valid(r, c, p, orientation):
-                    self.place_piece(r, c, p, orientation)
-
-                    if self.solve(r + 1, c):
-                        return True
-                    
-                    # backtrack
-                    self.remove_piece(p)
+        # recursive case: try every piece and orientation that could fill this cell
+        for bits, placement in self.placements[cell]:
+            # No bits in common means the piece is unused and all of its cells are empty
+            if not state & bits and self.fill(state | bits):
+                self.place_piece(*placement)
+                return True
 
         return False
-
-    def get_valid_pieces(self):
-        pieces_on_board = [p for p in np.unique(np.array(self.board)) if p != 0]
-        return [p for p in self.pieces if p.get_number() not in pieces_on_board]
-        
-    def is_valid(self, r, c, piece, orientation):
-        # If the piece has already been placed, it isn't valid.
-        if piece.get_number() in self.board:
-            return False
-        
-        board_coords = self.get_board_coords(r, c, piece, orientation)        
-        for b_r, b_c in board_coords:
-            # Check all rows are in-bounds
-            if b_r >= self.n_rows or b_r < 0:
-                return False
-            
-            # Check all columns are in-bounds
-            if b_c >= self.n_cols or b_c < 0:
-                return False
-            
-            # Check that there is an empty space in each coordinate this piece will occupy
-            if self.board[b_r, b_c] != 0:
-                return False
-
-        return True
 
     def place_piece(self, r, c, piece, orientation):
         board_coords = self.get_board_coords(r, c, piece, orientation)
         for r, c in board_coords:
             self.board[r, c] = piece.get_number()
-
-    def remove_piece(self, piece):
-        self.board[np.where(self.board==piece.get_number())] = 0
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Solves the Octogram puzzle')

@@ -219,7 +219,7 @@ function solve() {
 function beginTiming() {
   current.started = performance.now();
   current.timer = setInterval(() => { button.textContent = `Stop (${Math.floor(seconds())}s)`; }, 250);
-  statusText.textContent = 'Solving. This can take a few seconds, or a minute or more.';
+  statusText.textContent = 'Solving.';
 }
 
 const seconds = () => (performance.now() - current.started) / 1000;
@@ -227,7 +227,7 @@ const seconds = () => (performance.now() - current.started) / 1000;
 function finish(solution) {
   if (solution) drawBoard(current.name, solution);
   statusText.textContent = solution
-    ? `Solved in ${seconds().toFixed(1)} seconds. Solve again to look for a different solution.`
+    ? `Solved in ${seconds().toFixed(2)} seconds. Solve again to look for a different solution.`
     : 'This puzzle has no solution.';
   reset();
 }
