@@ -1,5 +1,7 @@
-import numpy as np
+import argparse
 import random
+
+import numpy as np
 
 BOARD_SIZE = 8
 
@@ -567,8 +569,8 @@ class Octogram:
         return False
 
     def get_valid_pieces(self):
-        pieces_on_board = [p for p in np.unique(np.array(octogram.board)) if p != 0]
-        return [p for p in octogram.pieces if p.get_number() not in pieces_on_board]
+        pieces_on_board = [p for p in np.unique(np.array(self.board)) if p != 0]
+        return [p for p in self.pieces if p.get_number() not in pieces_on_board]
         
     def is_valid(self, r, c, piece, orientation):
         # If the piece has already been placed, it isn't valid.
@@ -600,10 +602,25 @@ class Octogram:
         self.board[np.where(self.board==piece.get_number())] = 0
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Solves the Octogram puzzle')
+    parser.add_argument(
+        'puzzle',
+        nargs='?',
+        default='octogram',
+        choices=['octogram', 'cross', 'rectangle', 'zig_zag'],
+        help='which puzzle to solve (default: octogram)'
+    )
+    args = parser.parse_args()
+
     octogram = Octogram()
     octogram.generate_pieces()
     random.shuffle(octogram.pieces)
-    # octogram.solve_octogram()
-    # octogram.solve_cross()
-    # octogram.solve_rectangle()
-    # octogram.solve_zig_zag()
+
+    if args.puzzle == 'octogram':
+        octogram.solve_octogram()
+    elif args.puzzle == 'cross':
+        octogram.solve_cross()
+    elif args.puzzle == 'rectangle':
+        octogram.solve_rectangle()
+    elif args.puzzle == 'zig_zag':
+        octogram.solve_zig_zag()
