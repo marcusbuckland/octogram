@@ -30,3 +30,11 @@ python Octogram.py zig_zag
 ```
 
 The pieces are shuffled on each run, so you'll usually get a different solution, and solve times vary.
+
+### In the browser
+
+```
+uv run --with numpy gui.py
+```
+
+This opens a page where you can choose a puzzle and press Solve. It only runs on your own computer. If port 8000 is already in use, add `--port 8001`.
