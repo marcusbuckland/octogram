@@ -33,8 +33,12 @@ The pieces are shuffled on each run, so you'll usually get a different solution,
 
 ### In the browser
 
+Try it at https://marcusbuckland.github.io/octogram/
+
+The page runs `Octogram.py` in your browser using [Pyodide](https://pyodide.org/), so there is nothing to install. To run the page from your own copy:
+
 ```
-uv run --with numpy gui.py
+python -m http.server --bind 127.0.0.1
 ```
 
-This opens a page where you can choose a puzzle and press Solve. It only runs on your own computer. If port 8000 is already in use, add `--port 8001`.
+Then open http://localhost:8000.

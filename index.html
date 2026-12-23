@@ -122,6 +122,9 @@ const board = document.getElementById('board');
 const button = document.getElementById('solve');
 const statusText = document.getElementById('status');
 let current = null;  // the solve in progress, if any
+let solver;          // the worker that runs Octogram.py
+let solverReady;     // whether it has finished loading Python
+let solverFailed;    // whether loading Python went wrong
 
 function openCells({ rows, cols, gaps }) {
   const cells = [];
@@ -185,45 +188,70 @@ function drawBoard(name, solution) {
   board.innerHTML = `<path class="tray" d="${cells.map(square).join('')}"/>` + wells.join('') + drawn.join('');
 }
 
+function startSolver() {
+  solver?.terminate();
+  solverReady = solverFailed = false;
+  solver = new Worker('solver-worker.js', { type: 'module' });
+  solver.onmessage = ({ data }) => {
+    if (data.type === 'ready') {
+      solverReady = true;
+      if (current) beginTiming();
+    } else if (data.type === 'done') {
+      finish(data.board);
+    } else {
+      fail(data.type);
+    }
+  };
+  solver.onerror = () => fail('load-failed');
+}
+
+function solve() {
+  if (solverFailed) startSolver();
+  current = { name: selected() };
+  button.textContent = 'Stop';
+  drawBoard(current.name);
+  board.classList.add('solving');
+  if (solverReady) beginTiming();
+  else statusText.textContent = 'Loading Python. This takes longer the first time.';
+  solver.postMessage(current.name);
+}
+
+function beginTiming() {
+  current.started = performance.now();
+  current.timer = setInterval(() => { button.textContent = `Stop (${Math.floor(seconds())}s)`; }, 250);
+  statusText.textContent = 'Solving. This can take a few seconds, or a minute or more.';
+}
+
+const seconds = () => (performance.now() - current.started) / 1000;
+
+function finish(solution) {
+  if (solution) drawBoard(current.name, solution);
+  statusText.textContent = solution
+    ? `Solved in ${seconds().toFixed(1)} seconds. Solve again to look for a different solution.`
+    : 'This puzzle has no solution.';
+  reset();
+}
+
+function fail(reason) {
+  solverFailed = reason === 'load-failed';
+  statusText.textContent = solverFailed
+    ? 'Python couldn’t load. Check your internet connection, then press Solve to try again.'
+    : 'The solver stopped unexpectedly. Press Solve to try again.';
+  if (current) reset();
+}
+
 function stop() {
   if (!current) return;
-  current.controller.abort();
+  // Python can't be interrupted part way through a solve, so replace the worker.
+  startSolver();
+  reset();
+}
+
+function reset() {
   clearInterval(current.timer);
   current = null;
   board.classList.remove('solving');
   button.textContent = 'Solve';
-}
-
-async function solve() {
-  const name = selected();
-  const started = performance.now();
-  const seconds = () => (performance.now() - started) / 1000;
-  const run = { controller: new AbortController() };
-  current = run;
-  run.timer = setInterval(() => { button.textContent = `Stop (${Math.floor(seconds())}s)`; }, 250);
-  button.textContent = 'Stop';
-  statusText.textContent = 'Solving. This can take a few seconds, or a minute or more.';
-  drawBoard(name);
-  board.classList.add('solving');
-
-  let message;
-  try {
-    const response = await fetch(`/solve/${name}`, { method: 'POST', signal: run.controller.signal });
-    if (!response.ok) throw new Error(response.statusText);
-    const { board: solution } = await response.json();
-    if (current !== run) return;
-    if (solution) drawBoard(name, solution);
-    message = solution
-      ? `Solved in ${seconds().toFixed(1)} seconds. Solve again to look for a different solution.`
-      : 'This puzzle has no solution.';
-  } catch (error) {
-    if (current !== run) return;  // stopped on purpose
-    message = error instanceof TypeError
-      ? 'The solver isn’t running. Start gui.py again, then press Solve.'
-      : 'The solver stopped unexpectedly. Check the terminal for details, then press Solve to retry.';
-  }
-  stop();
-  statusText.textContent = message;
 }
 
 document.getElementById('choices').insertAdjacentHTML('beforeend',
@@ -251,6 +279,7 @@ document.getElementById('controls').addEventListener('submit', event => {
   }
 });
 drawBoard(selected());
+startSolver();
 </script>
 </body>
 </html>
